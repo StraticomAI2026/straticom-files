@@ -222,7 +222,7 @@ btn.addEventListener("click", async ()=>{
       onDisconnect:()=>{conv=null; btn.textContent="Talk to it live"; st.textContent="Call ended. Want one for your business? Book the free 15-minute demo.";},
       onError:()=>{ st.textContent="Something went wrong. Please try again."; }};
     // the agent greets with {{business_name}}; the company name from the email link fills it in
-    conv=await Conversation.startSession({agentId:a.id, ...cb, dynamicVariables:{business_name: co || "Demo Builders"}});
+    conv=await Conversation.startSession({agentId:a.id, ...cb, dynamicVariables:{business_name: co || ({auto:"Demo Auto Repair",plumbing:"Demo Plumbing",law:"Demo Law Group",spa:"Demo Day Spa",property:"Demo Property Management",roofing:"Demo Builders",contractor:"Demo Builders"}[(new URLSearchParams(location.search).get("i")||location.hash.slice(1)||"contractor").toLowerCase()] || "our office")}});
   }catch(e){ conv=null; btn.textContent="Talk to it live"; st.textContent="Please allow microphone access to talk to it."; }
 });
 </script>
