@@ -174,20 +174,17 @@ if(co && a.video){
 }
 
 var vid=document.getElementById("vid"), vwrap=document.getElementById("vwrap"), ov=document.getElementById("endov");
-if(a.video){ vid.src="videos/"+k+".mp4"+(coOn?"#t=0.5":""); } else { vwrap.style.display="none"; }
+if(a.video){ vid.preload="auto"; vid.src="videos/"+k+".mp4"; } else { vwrap.style.display="none"; }
 var coov=document.getElementById("coov"), cotag=document.getElementById("cotag");
 var callFirst=coOn && new URLSearchParams(location.search).get("call")==="1";
 if(callFirst){ ov.classList.add("show"); document.getElementById("replay").textContent="Watch the video"; }
 else if(coOn){ coov.classList.add("show"); vid.removeAttribute("controls");
-  coov.addEventListener("click",function(){ vid.setAttribute("controls",""); if(vid.currentTime>=1) vid.currentTime=0; vid.muted=false; vid.play(); });
-  // go straight into the video: with sound if the browser allows it, otherwise muted with a "Tap for sound" button
-  var snd=document.getElementById("sound");
-  var unmute=function(e){ if(!vid.muted) return; vid.muted=false; vid.currentTime=0; vid.play(); snd.classList.remove("show");
-    ["pointerdown","touchstart","keydown"].forEach(function(t){ document.removeEventListener(t,unmute,true); }); };
-  snd.addEventListener("click",unmute);
-  vid.play().catch(function(){ vid.muted=true; vid.play().then(function(){ snd.classList.add("show");
-    // the browser blocked sound until the visitor interacts: the first tap or key press anywhere turns it on and restarts the video
-    ["pointerdown","touchstart","keydown"].forEach(function(t){ document.addEventListener(t,unmute,true); }); }).catch(function(){}); });
+  // always start from the very first frame WITH sound: try right away, and if the browser blocks sound, keep the "tap to play" cover up (never play muted part-way)
+  var fromTop=function(){ vid.muted=false; try{ vid.currentTime=0; }catch(e){} return vid.play(); };
+  coov.addEventListener("click",function(){ vid.setAttribute("controls",""); fromTop(); });
+  var tryAuto=function(){ if(document.hidden || !vid.paused) return; fromTop().then(function(){ vid.setAttribute("controls",""); }).catch(function(){ vid.pause(); try{ vid.currentTime=0; }catch(e){} coov.classList.add("show"); }); };
+  if(vid.readyState>=3) tryAuto(); else vid.addEventListener("canplay",function f(){ vid.removeEventListener("canplay",f); tryAuto(); });
+  document.addEventListener("visibilitychange",function g(){ if(!document.hidden && vid.paused && vid.currentTime<0.5){ document.removeEventListener("visibilitychange",g); tryAuto(); } });
 }
 var cdTimer=null;
 function stopCountdown(){ if(cdTimer){ clearInterval(cdTimer); cdTimer=null; } var c=document.getElementById("cocount"); if(c) c.style.display="none"; }
@@ -226,7 +223,9 @@ aud.addEventListener("timeupdate",function(){ if(aud.duration){ fill.style.width
 bar.addEventListener("click",function(e){ if(aud.duration){ var r=bar.getBoundingClientRect(); aud.currentTime=aud.duration*(e.clientX-r.left)/r.width; } });
 </script>
 <script type="module">
-import { Conversation } from "https://esm.sh/@elevenlabs/client@0.4.0";
+// load the voice library in the background so the button works even if it's tapped right away; fall back to a second CDN
+const libP=import("https://esm.sh/@elevenlabs/client@0.4.0").catch(()=>import("https://cdn.jsdelivr.net/npm/@elevenlabs/client@0.4.0/+esm")).then(m=>m.Conversation);
+libP.catch(()=>{});
 // demo tools: the agent "books" and "texts"; the page shows the result on screen (simulated, nothing is sent)
 const ROLE={roofing:"on-call crew lead",contractor:"on-call crew lead",auto:"shop manager",plumbing:"on-call plumber",law:"attorney on call",spa:"provider on call",property:"maintenance on call",electrical:"on-call electrician",towing:"on-call driver"};
 const bizName=()=> window.coName || ({auto:"Demo Auto Repair",plumbing:"Demo Plumbing",law:"Demo Law Group",spa:"Demo Day Spa",property:"Demo Property Management",roofing:"Demo Builders",contractor:"Demo Builders"}[window.ik] || "our office");
@@ -253,15 +252,23 @@ btn.addEventListener("click", async ()=>{
   try{
     document.getElementById("aud").pause(); document.getElementById("vid").pause();
     btn.textContent="Connecting..."; st.textContent="";
-    await navigator.mediaDevices.getUserMedia({audio:true});
+    // unlock audio playback inside the tap (Safari / iPhone stay silent otherwise)
+    try{ const AC=window.AudioContext||window.webkitAudioContext; if(AC){ const u=new AC(); u.resume(); const src=u.createBufferSource(); src.buffer=u.createBuffer(1,1,22050); src.connect(u.destination); src.start(0); setTimeout(()=>u.close(),1500); } }catch(_){}
+    if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){ const e=new Error("no microphone API"); e.name="NoMediaDevices"; throw e; }
+    const pre=await navigator.mediaDevices.getUserMedia({audio:true}); pre.getTracks().forEach(t=>t.stop());
+    const Conversation=await libP;
     const co=window.coName;
     const cb={
       onConnect:()=>{btn.textContent="End the call"; st.textContent="You're live. Talk to it like a customer calling.";},
       onDisconnect:()=>{conv=null; btn.textContent="Talk to it live"; st.textContent="Call ended. Want one for your business? Book the free 15-minute demo.";},
-      onError:()=>{ st.textContent="Something went wrong. Please try again."; }};
+      onError:(m)=>{ console.error("call error",m); st.textContent="The call dropped. Tap Talk to it live to try again."; }};
     // the agent greets with {{business_name}}; the company name from the email link fills it in
     conv=await Conversation.startSession({agentId:a.id, ...cb, clientTools, dynamicVariables:{business_name: co || ({auto:"Demo Auto Repair",plumbing:"Demo Plumbing",law:"Demo Law Group",spa:"Demo Day Spa",property:"Demo Property Management",roofing:"Demo Builders",contractor:"Demo Builders"}[(new URLSearchParams(location.search).get("i")||location.hash.slice(1)||"contractor").toLowerCase()] || "our office")}});
-  }catch(e){ conv=null; btn.textContent="Talk to it live"; st.textContent="Please allow microphone access to talk to it."; }
+  }catch(e){ conv=null; btn.textContent="Talk to it live"; console.error("talk failed",e); const n=(e&&e.name)||"";
+    st.textContent = n==="NoMediaDevices" ? "This browser can't use the microphone (email apps often can't). Open this page in Safari or Chrome to talk to it."
+      : (n==="NotAllowedError"||n==="SecurityError") ? "Microphone access is blocked. Allow the microphone for this page, then tap Talk to it live again."
+      : n==="NotFoundError" ? "No microphone was found on this device."
+      : "Couldn't connect ("+((e&&e.message)||n||"unknown error")+"). Please try again."; }
 });
 </script>
 </body></html>
