@@ -44,6 +44,24 @@ h1 span{color:var(--sky)}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin:26px 0 0}
 .card{background:var(--panel);border:1px solid var(--edge);border-radius:14px;padding:16px}
 .card b{display:block;margin-bottom:4px} .card span{color:var(--muted);font-size:14px}
+.coov{position:absolute;inset:0;display:none;cursor:pointer;background:linear-gradient(180deg,rgba(2,6,23,0) 38%,rgba(2,6,23,.85) 72%,#020617 100%)}
+.coov.show{display:block}
+.coov .play{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);width:clamp(54px,11vw,124px);height:clamp(54px,11vw,124px);border-radius:50%;
+  background:var(--sky);box-shadow:0 0 0 3px var(--char);display:flex;align-items:center;justify-content:center}
+.coov .play:after{content:"";margin-left:8%;border-style:solid;border-width:clamp(13px,2.2vw,26px) 0 clamp(13px,2.2vw,26px) clamp(22px,3.6vw,42px);border-color:transparent transparent transparent var(--char)}
+.coov .txt{position:absolute;left:0;right:0;bottom:6%;text-align:center;padding:0 16px}
+.colab{color:var(--sky);font:700 clamp(10px,1.7vw,15px)/1.2 Inter,sans-serif;letter-spacing:.06em;text-transform:uppercase}
+.coname{color:#fff;font:700 clamp(20px,4.4vw,46px)/1.12 Inter,sans-serif;margin:6px 0 8px}
+.cocap{color:#E2E8F0;font:400 clamp(11px,1.9vw,18px)/1.3 Inter,sans-serif}
+.cotag{position:absolute;top:12px;right:12px;display:none;max-width:70%;padding:6px 12px;border-radius:999px;background:rgba(2,6,23,.72);
+  border:1px solid var(--edge);color:var(--ink);font:600 13px/1.3 Inter,sans-serif;pointer-events:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cotag b{color:var(--sky);font-weight:600}
+.cotag.show{display:block}
+.endov .colab{margin-bottom:-6px}
+.cocount{margin:0;color:var(--muted);font:500 14px Inter,sans-serif}
+.cocount button{background:none;border:0;color:var(--sky);font:600 14px Inter,sans-serif;cursor:pointer;text-decoration:underline;padding:0}
+.sound{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:18px!important;padding:14px 22px!important;box-shadow:0 0 0 6px rgba(125,211,252,.18);display:none;padding:8px 14px;border-radius:999px;border:1px solid var(--sky);background:rgba(2,6,23,.78);color:var(--sky);font:600 14px Inter,sans-serif;cursor:pointer}
+.sound.show{display:block}
 footer{max-width:960px;margin:0 auto;padding:10px 20px 34px;color:#64748B;font-size:13px}
 footer a{color:inherit}
 @media (max-width:560px){ header img{height:32px} .btn{width:100%} .endov .btns{width:100%} }
@@ -56,12 +74,20 @@ footer a{color:inherit}
 
   <div class="vwrap" id="vwrap">
     <video id="vid" controls playsinline preload="metadata"></video>
+    <div class="coov" id="coov" role="button" aria-label="Play the video"><div class="play"></div>
+      <div class="txt"><div class="colab">Your AI receptionist, answering as</div><div class="coname" id="coname"></div><div class="cocap">Watch the video &nbsp;&middot;&nbsp; then hear it answer as you</div></div></div>
+    <div class="cotag" id="cotag"></div>
+    <button class="sound" id="sound" type="button">&#128266; Tap anywhere for sound</button>
     <div class="endov" id="endov">
-      <h2>See it for yourself</h2>
+      <div class="colab" id="endlab" style="display:none">Your AI receptionist, answering as</div>
+      <h2 id="endh">See it for yourself</h2>
       <div class="btns">
         <button class="btn primary" id="ovSample" type="button">&#9654;&nbsp; Hear a sample call</button>
+        <button class="btn primary" id="ovCo" type="button" style="display:none">&#9742;&nbsp; Hear it answer as your business</button>
         <a class="btn ghost" id="ovBook" href="#">Book a free 15-min demo</a>
       </div>
+      <a class="btn ghost" id="ovAudit" href="#" style="display:none">Get your free analysis &rarr;</a>
+      <p class="cocount" id="cocount" style="display:none"></p>
       <button class="replay" id="replay" type="button">Watch again</button>
     </div>
   </div>
@@ -110,11 +136,53 @@ document.getElementById("for").textContent="for "+a.label;
 document.getElementById("lead").textContent=a.busy+" for the night, every call gets answered in your "+a.noun+"'s name.";
 document.title="An AI receptionist for "+a.label+" | Straticom AI";
 ["bookBtn","ovBook"].forEach(function(id){document.getElementById(id).href=BOOK;});
+var AUD={"auto":"retail_auto","plumbing":"home_services","law":"law_firm","spa":"medical_dental","property":"real_estate","roofing":"construction_trades","contractor":"construction_trades"};
+var co=(new URLSearchParams(location.search).get("b")||"").trim().slice(0,80);
+var coOn=false;
+if(co && a.video){
+  coOn=true;
+  document.getElementById("for").textContent="for "+co;
+  document.getElementById("lead").textContent=a.busy+" for the night, every call gets answered as "+co+".";
+  document.title="An AI receptionist for "+co+" | Straticom AI";
+  var cl="https://audit.straticom.ai/?business="+encodeURIComponent(co).replace(/%20/g,"+")+"&industry="+(AUD[k]||"any_smb")+"&tab=sim";
+  document.getElementById("coname").textContent=co;
+  var tag=document.getElementById("cotag"); tag.innerHTML="<b>Answering as</b> "; tag.appendChild(document.createTextNode(co));
+  var oc=document.getElementById("ovCo"); oc.textContent="\u260E  Hear it answer as "+co; oc.style.display="";
+  oc.addEventListener("click",function(){ window.stopCountdown&&window.stopCountdown(); document.getElementById("endov").classList.remove("show"); var t=document.getElementById("talk"); t.scrollIntoView({behavior:"smooth",block:"center"}); t.click(); });
+  window.coName=co;
+  var au=document.getElementById("ovAudit"); au.href="https://audit.straticom.ai/?embed=true&tab=audit&business="+encodeURIComponent(co).replace(/%20/g,"+")+"&industry="+(AUD[k]||"any_smb"); au.textContent="Get your free analysis for "+co+" \u2192"; au.style.display="";
+  document.getElementById("endlab").style.display=""; document.getElementById("endh").textContent=co;
+  document.getElementById("ovSample").style.display="none";
+}
 
 var vid=document.getElementById("vid"), vwrap=document.getElementById("vwrap"), ov=document.getElementById("endov");
-if(a.video){ vid.src="videos/"+k+".mp4"; } else { vwrap.style.display="none"; }
-vid.addEventListener("ended",function(){ov.classList.add("show");});
-vid.addEventListener("play",function(){ov.classList.remove("show");});
+if(a.video){ vid.src="videos/"+k+".mp4"+(coOn?"#t=0.5":""); } else { vwrap.style.display="none"; }
+var coov=document.getElementById("coov"), cotag=document.getElementById("cotag");
+var callFirst=coOn && new URLSearchParams(location.search).get("call")==="1";
+if(callFirst){ ov.classList.add("show"); document.getElementById("replay").textContent="Watch the video"; }
+else if(coOn){ coov.classList.add("show"); vid.removeAttribute("controls");
+  coov.addEventListener("click",function(){ vid.setAttribute("controls",""); if(vid.currentTime>=1) vid.currentTime=0; vid.muted=false; vid.play(); });
+  // go straight into the video: with sound if the browser allows it, otherwise muted with a "Tap for sound" button
+  var snd=document.getElementById("sound");
+  var unmute=function(e){ if(!vid.muted) return; vid.muted=false; vid.currentTime=0; vid.play(); snd.classList.remove("show");
+    ["pointerdown","touchstart","keydown"].forEach(function(t){ document.removeEventListener(t,unmute,true); }); };
+  snd.addEventListener("click",unmute);
+  vid.play().catch(function(){ vid.muted=true; vid.play().then(function(){ snd.classList.add("show");
+    // the browser blocked sound until the visitor interacts: the first tap or key press anywhere turns it on and restarts the video
+    ["pointerdown","touchstart","keydown"].forEach(function(t){ document.addEventListener(t,unmute,true); }); }).catch(function(){}); });
+}
+var cdTimer=null;
+function stopCountdown(){ if(cdTimer){ clearInterval(cdTimer); cdTimer=null; } var c=document.getElementById("cocount"); if(c) c.style.display="none"; }
+function startCountdown(){
+  if(!coOn) return; stopCountdown();
+  var left=60, c=document.getElementById("cocount"), au=document.getElementById("ovAudit");
+  function paint(){ c.innerHTML=""; c.appendChild(document.createTextNode("Opening your free analysis in "+left+"s \u00b7 ")); var b=document.createElement("button"); b.type="button"; b.textContent="Stay here"; b.onclick=stopCountdown; c.appendChild(b); }
+  c.style.display=""; paint();
+  cdTimer=setInterval(function(){ left--; if(left<=0){ stopCountdown(); location.href=au.href; } else paint(); },1000);
+}
+window.stopCountdown=stopCountdown;
+vid.addEventListener("ended",function(){ov.classList.add("show"); cotag.classList.remove("show"); document.getElementById("sound").classList.remove("show"); startCountdown();});
+vid.addEventListener("play",function(){ov.classList.remove("show"); stopCountdown(); if(coOn){ coov.classList.remove("show"); cotag.classList.add("show"); }});
 document.getElementById("replay").addEventListener("click",function(){ov.classList.remove("show");vid.currentTime=0;vid.play();});
 
 var aud=document.getElementById("aud"), sb=document.getElementById("sampleBtn"), player=document.getElementById("player"),
@@ -148,10 +216,13 @@ btn.addEventListener("click", async ()=>{
     document.getElementById("aud").pause(); document.getElementById("vid").pause();
     btn.textContent="Connecting..."; st.textContent="";
     await navigator.mediaDevices.getUserMedia({audio:true});
-    conv=await Conversation.startSession({agentId:a.id,
+    const co=window.coName;
+    const cb={
       onConnect:()=>{btn.textContent="End the call"; st.textContent="You're live. Talk to it like a customer calling.";},
       onDisconnect:()=>{conv=null; btn.textContent="Talk to it live"; st.textContent="Call ended. Want one for your business? Book the free 15-minute demo.";},
-      onError:()=>{ st.textContent="Something went wrong. Please try again."; }});
+      onError:()=>{ st.textContent="Something went wrong. Please try again."; }};
+    // the agent greets with {{business_name}}; the company name from the email link fills it in
+    conv=await Conversation.startSession({agentId:a.id, ...cb, dynamicVariables:{business_name: co || "Demo Builders"}});
   }catch(e){ conv=null; btn.textContent="Talk to it live"; st.textContent="Please allow microphone access to talk to it."; }
 });
 </script>
