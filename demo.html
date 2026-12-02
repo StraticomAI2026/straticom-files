@@ -23,6 +23,7 @@ h1 span{color:var(--sky)}
 .endov{position:absolute;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;gap:14px;
   background:rgba(2,6,23,.82);backdrop-filter:blur(3px);padding:20px;text-align:center}
 .endov.show{display:flex}
+.endov.early{background:rgba(2,6,23,.95)}
 .endov h2{font:400 clamp(26px,4vw,40px)/1.1 "Instrument Serif",serif;margin:0 0 4px}
 .btns{display:flex;flex-wrap:wrap;gap:12px;justify-content:center}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:56px;padding:0 26px;border-radius:999px;
@@ -197,7 +198,10 @@ function startCountdown(){
 }
 window.stopCountdown=stopCountdown;
 vid.addEventListener("ended",function(){ov.classList.add("show"); cotag.classList.remove("show"); document.getElementById("sound").classList.remove("show"); startCountdown();});
-vid.addEventListener("play",function(){ov.classList.remove("show"); stopCountdown(); if(coOn){ coov.classList.remove("show"); cotag.classList.add("show"); }});
+// the video's last ~7s is a "See it for yourself" card with buttons drawn into the picture; cover it with the real, working buttons as soon as it appears
+var CARD_AT=14.3;
+vid.addEventListener("timeupdate",function(){ if(vid.ended) return; if(vid.currentTime>=CARD_AT){ if(!ov.classList.contains("show")){ ov.classList.add("show","early"); cotag.classList.remove("show"); document.getElementById("sound").classList.remove("show"); } } else if(ov.classList.contains("early")){ ov.classList.remove("show","early"); } });
+vid.addEventListener("play",function(){ov.classList.remove("show","early"); stopCountdown(); if(coOn){ coov.classList.remove("show"); cotag.classList.add("show"); }});
 document.getElementById("replay").addEventListener("click",function(){ov.classList.remove("show");vid.currentTime=0;vid.play();});
 
 var aud=document.getElementById("aud"), sb=document.getElementById("sampleBtn"), player=document.getElementById("player"),
