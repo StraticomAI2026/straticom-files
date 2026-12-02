@@ -231,16 +231,18 @@ import { Conversation } from "https://esm.sh/@elevenlabs/client@0.4.0";
 const ROLE={roofing:"on-call crew lead",contractor:"on-call crew lead",auto:"shop manager",plumbing:"on-call plumber",law:"attorney on call",spa:"provider on call",property:"maintenance on call",electrical:"on-call electrician",towing:"on-call driver"};
 const bizName=()=> window.coName || ({auto:"Demo Auto Repair",plumbing:"Demo Plumbing",law:"Demo Law Group",spa:"Demo Day Spa",property:"Demo Property Management",roofing:"Demo Builders",contractor:"Demo Builders"}[window.ik] || "our office");
 const poss=(n)=>/s$/i.test(n)?n+"\u2019":n+"\u2019s";
+const fmtPh=(x)=>{ const d=String(x||"").replace(/\D/g,"").replace(/^1(?=\d{10}$)/,""); return d.length===10?"("+d.slice(0,3)+") "+d.slice(3,6)+"-"+d.slice(6):(x||""); };
+const lc=(t)=>String(t||"").replace(/^(Today|Tomorrow|Tonight|This|Next)\b/,m=>m.toLowerCase());
 const card=(cls,lab,big,sm,bub,ok)=>{ const g=document.getElementById("simgrid"), d=document.createElement("div"); d.className="simcard "+cls;
   [["lab",lab],["big",big],["sm",sm],["bub",bub],["ok",ok]].forEach(([c,t])=>{ if(!t) return; const e=document.createElement("div"); e.className=c; e.textContent=String(t).slice(0,400); d.appendChild(e); });
   g.prepend(d); const w=document.getElementById("sim"); w.classList.add("show"); w.scrollIntoView({behavior:"smooth",block:"nearest"}); };
 const clientTools={
   demo_book_appointment:(p)=>{ p=p||{}; const who=bizName();
-    card("cal","Booked on "+poss(who)+" calendar", p.when||"Next available", [p.service, p.caller_name, p.caller_phone].filter(Boolean).join("\n"), null, "\u2713 Added to the calendar");
-    card("txt","Text to "+(p.caller_name||"the caller"), "Confirmation sent", null, "Hi"+(p.caller_name?" "+String(p.caller_name).split(" ")[0]:"")+", you're booked with "+who+" for "+(p.when||"your appointment")+". Reply C to confirm or R to reschedule.", null);
+    card("cal","Booked on "+poss(who)+" calendar", p.when||"Next available", [p.service, p.caller_name, fmtPh(p.caller_phone)].filter(Boolean).join("\n"), null, "\u2713 Added to the calendar");
+    card("txt","Text to "+(p.caller_name||"the caller"), "Confirmation sent", null, "Hi"+(p.caller_name?" "+String(p.caller_name).split(" ")[0]:"")+", you're booked with "+who+" for "+(lc(p.when)||"your appointment")+". Reply C to confirm or R to reschedule.", null);
     return "Booked and on the calendar. A confirmation text is going to the caller now."; },
   demo_urgent_text:(p)=>{ p=p||{}; const who=bizName(), role=ROLE[window.ik]||"on-call manager";
-    card("txt urgent","Urgent text to "+poss(who)+" "+role, "Sent right now", null, "\uD83D\uDEA8 URGENT from your AI receptionist: "+(p.message||"Caller needs help as soon as possible.")+(p.caller_phone?"\nCall back: "+p.caller_phone:""), "\u2713 Delivered");
+    card("txt urgent","Urgent text to "+poss(who)+" "+role, "Sent right now", null, "\uD83D\uDEA8 URGENT from your AI receptionist: "+(p.message||"Caller needs help as soon as possible.")+(p.caller_phone?"\nCall back: "+fmtPh(p.caller_phone):""), "\u2713 Delivered");
     return "Urgent text delivered to the "+role+". Tell the caller someone will call them back within 15 minutes."; }
 };
 window.simTools=clientTools;
