@@ -83,6 +83,8 @@ h1 span{color:var(--sky)}
 footer{max-width:960px;margin:0 auto;padding:10px 20px 34px;color:#64748B;font-size:13px}
 footer a{color:inherit}
 @media (max-width:560px){ header img{height:32px} .btn{width:100%}  }
+.cal{margin:18px 0;padding:22px 18px 10px;border:1px solid #1E293B;border-radius:18px;background:#0B1224}.cal h2{margin:0 0 4px}.cal .sub{margin:0 0 12px}.cal iframe{display:block;width:100%;height:820px;border:0;border-radius:12px;background:#fff}.cal a{color:#7DD3FC}
+#talk[data-sub]{flex-direction:column;flex-wrap:nowrap;gap:2px}#talk[data-sub]::after{content:attr(data-sub);display:block;font-size:13.5px;font-weight:600;line-height:1.3;opacity:.85}
 </style></head><body>
 <header><img src="demo-logo.png" alt="Straticom AI"><a href="https://www.straticom.ai">straticom.ai</a></header>
 <main>
@@ -93,7 +95,7 @@ footer a{color:inherit}
   <div class="vwrap" id="vwrap">
     <video id="vid" controls playsinline preload="metadata"></video>
     <div class="coov" id="coov" role="button" aria-label="Play the video"><div class="play"></div>
-      <div class="txt"><div class="colab">Your AI receptionist, answering as</div><div class="coname" id="coname"></div><div class="cocap">Watch the video &nbsp;&middot;&nbsp; then hear it answer as you</div></div></div>
+      <div class="txt"><div class="colab">Your AI receptionist, answering as</div><div class="coname" id="coname"></div><div class="cocap">Watch the video &nbsp;&middot;&nbsp; then talk to it live</div></div></div>
     <div class="cotag" id="cotag"></div>
     <button class="sound" id="sound" type="button">&#128266; Tap anywhere for sound</button>
   </div>
@@ -105,6 +107,12 @@ footer a{color:inherit}
     <a class="btn ghost" id="calcBtn" href="#calc" style="display:none">See what missed calls could cost</a>
   </div>
   <p class="live" id="st" role="status">Uses your microphone.</p>
+  <section class="cal" id="cal" style="display:none" aria-labelledby="calhd">
+    <h2 id="calhd">Pick a time with Chris</h2>
+    <p class="sub">Your free 15-minute demo. Choose a day and time below.</p>
+    <iframe id="calf" title="Book a free 15-minute demo" loading="eager"></iframe>
+    <p class="sub"><a id="calopen" href="#" target="_blank" rel="noopener">Open the calendar in its own window</a></p>
+  </section>
   <div class="player" id="player">
     <div class="row"><span class="t" id="ptitle">Sample call</span></div>
     <div class="row" style="margin-top:8px"><div class="bar" id="bar"><i id="fill"></i></div><span class="t" id="ptime">0:00</span></div>
@@ -181,7 +189,7 @@ if(co && a.video){
   document.title="An AI receptionist for "+co+" | Straticom AI";
   document.getElementById("coname").textContent=co;
   var tag=document.getElementById("cotag"); tag.innerHTML="<b>Answering as</b> "; tag.appendChild(document.createTextNode(co));
-  window.talkLabel="\u260E  Hear it answer as "+co;
+  window.talkLabel="\u260E  Talk to it live"; document.getElementById("talk").dataset.sub="It answers as "+co;
   window.coName=co;
 }
 document.getElementById("talk").textContent=window.talkLabel;
@@ -269,6 +277,15 @@ const clientTools={
     card("txt urgent","Urgent text to "+poss(who)+" "+role, "Sent right now", null, "\uD83D\uDEA8 URGENT from your AI receptionist: "+(p.message||"Caller needs help as soon as possible.")+(p.caller_phone?"\nCall back: "+fmtPh(p.caller_phone):""), "\u2713 Delivered");
     return "Urgent text delivered to the "+role+". Tell the caller someone will call them back within 15 minutes."; }
 };
+// "I want to book a demo": the assistant opens Chris's real booking calendar right on this page
+function showCal(){ const c=document.getElementById("cal"), f=document.getElementById("calf"); if(!f.src) f.src=BOOK;
+  document.getElementById("calopen").href=BOOK; c.style.display="block"; c.scrollIntoView({behavior:"smooth",block:"start"}); }
+let lastAsk="", calShown=false, byeSaid=false;
+// a pretend customer request (inspection, estimate, repair...) must never open Chris's calendar
+const REAL=/\bdemo\b|\bchris\b|stratic|receptionist|walk.?through|\bsign (me )?up\b|\bi own\b|my (own )?(business|company|shop|firm|office|practice)|\bthis (for|set up)\b|15.?minute|fifteen/i;
+const ROLEPLAY=/inspect|estimate|quote|repair|leak|appointment|service|install|replace|clean|paint|fix|tow|consult|reserv|tasting|check.?up/i;
+clientTools.show_booking_calendar=()=>{ if(ROLEPLAY.test(lastAsk)&&!REAL.test(lastAsk)) return "NOT opened. That was a pretend customer request for the business, not a demo with Straticom AI. Do not mention Chris or a calendar on the screen. Continue the normal receptionist intake and ask for their name and callback number.";
+  calShown=true; showCal(); return "Chris's booking calendar is now open on the visitor's screen. Nothing is booked until they pick a time there."; };
 window.simTools=clientTools;
 const a=window.a; const btn=document.getElementById("talk"), st=document.getElementById("st"); let conv=null;
 btn.addEventListener("click", async ()=>{
@@ -284,10 +301,13 @@ btn.addEventListener("click", async ()=>{
     const co=window.coName;
     const cb={
       onConnect:()=>{btn.textContent="End the call"; st.textContent="You're live. Talk to it like a customer calling.";},
-      onDisconnect:()=>{conv=null; btn.textContent=window.talkLabel; st.textContent="Call ended. Want one for your business? Book the free 15-minute demo.";},
+      onMessage:(m)=>{ const who=m&&(m.source||m.role), tx=(m&&m.message)||""; if(who==="user"){ if(/[a-z]/i.test(tx)) lastAsk=tx; } else if(calShown&&/goodbye/i.test(tx)) byeSaid=true; },
+      onModeChange:(m)=>{ if(byeSaid&&m&&m.mode==="listening"&&conv){ byeSaid=false; const c=conv; setTimeout(()=>{ if(conv===c) c.endSession(); },1200); } },
+      onDisconnect:()=>{conv=null; byeSaid=false; calShown=false; btn.textContent=window.talkLabel; st.textContent="Call ended. Want one for your business? Book the free 15-minute demo.";},
       onError:(m)=>{ console.error("call error",m); st.textContent="The call dropped. Tap the button to try again."; }};
     // the agent greets with {{business_name}}; the company name from the email link fills it in
     conv=await Conversation.startSession({agentId:a.id, connectionType:"webrtc", ...cb, clientTools, dynamicVariables:{business_name: co || ({auto:"Demo Auto Repair",plumbing:"Demo Plumbing",law:"Demo Law Group",spa:"Demo Day Spa",property:"Demo Property Management",roofing:"Demo Builders",contractor:"Demo Builders",restoration:"Demo Restoration",landscaping:"Demo Landscaping",hvac:"Demo Heating & Air",electrical:"Demo Electric",painting:"Demo Painting",handyman:"Demo Handyman",garagedoor:"Demo Garage Door",solar:"Demo Solar",flooring:"Demo Flooring"}[(new URLSearchParams(location.search).get("i")||location.hash.slice(1)||"contractor").toLowerCase()] || "our office")}});
+    try{ conv.sendContextualUpdate("CHANNEL: the caller is on the Straticom AI demo web page, so show_booking_calendar works on this call."); }catch(_){}
   }catch(e){ conv=null; btn.textContent=window.talkLabel; console.error("talk failed",e); const n=(e&&e.name)||"";
     st.textContent = n==="NoMediaDevices" ? "This browser can't use the microphone (email apps often can't). Open this page in Safari or Chrome to talk to it."
       : (n==="NotAllowedError"||n==="SecurityError") ? "Microphone access is blocked. Allow the microphone for this page, then tap the button again."
