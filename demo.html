@@ -42,6 +42,7 @@ h1 span{color:var(--sky)}
 .card b{display:block;margin-bottom:4px} .card span{color:var(--muted);font-size:14px}
 .coov{position:absolute;inset:0;display:none;cursor:pointer;background:linear-gradient(180deg,rgba(2,6,23,0) 38%,rgba(2,6,23,.85) 72%,#020617 100%)}
 .coov.show{display:block}
+#more [data-ex].pickme{outline:3px solid #7DD3FC;outline-offset:3px}
 .coov .play{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);width:clamp(54px,11vw,124px);height:clamp(54px,11vw,124px);border-radius:50%;
   background:var(--sky);box-shadow:0 0 0 3px var(--char);display:flex;align-items:center;justify-content:center}
 .coov .play:after{content:"";margin-left:8%;border-style:solid;border-width:clamp(13px,2.2vw,26px) 0 clamp(13px,2.2vw,26px) clamp(22px,3.6vw,42px);border-color:transparent transparent transparent var(--char)}
@@ -196,12 +197,12 @@ document.getElementById("talk").textContent=window.talkLabel;
 var vid=document.getElementById("vid"), vwrap=document.getElementById("vwrap");
 if(a.video){ vid.preload="auto"; vid.src="videos/"+k+((VN[k]||[V3[k]?"_v3":""])[0])+".mp4"; } else { vwrap.style.display="none"; }
 var coov=document.getElementById("coov"), cotag=document.getElementById("cotag");
-var callFirst=coOn && qp.get("call")==="1", calcFirst=qp.get("calc")==="1";   // links that go straight to the call button or the calculator
+var callFirst=coOn && qp.get("call")==="1", calcFirst=qp.get("calc")==="1", exFirst=(qp.get("ex")||"").toLowerCase(), moreFirst=!callFirst && !calcFirst && (location.hash==="#more" || !!exFirst);   // links that go straight to the call button or the calculator
 if(coOn){ coov.classList.add("show"); vid.removeAttribute("controls");
   // always start from the very first frame WITH sound: try right away, and if the browser blocks sound, keep the "tap to play" cover up (never play muted part-way)
   var fromTop=function(){ vid.muted=false; try{ vid.currentTime=0; }catch(e){} return vid.play(); };
   coov.addEventListener("click",function(){ vid.setAttribute("controls",""); fromTop(); });
-  var tryAuto=function(){ if(callFirst || calcFirst || document.hidden || !vid.paused) return; fromTop().then(function(){ vid.setAttribute("controls",""); }).catch(function(){ vid.pause(); try{ vid.currentTime=0; }catch(e){} coov.classList.add("show"); }); };
+  var tryAuto=function(){ if(callFirst || calcFirst || moreFirst || document.hidden || !vid.paused) return; fromTop().then(function(){ vid.setAttribute("controls",""); }).catch(function(){ vid.pause(); try{ vid.currentTime=0; }catch(e){} coov.classList.add("show"); }); };
   if(vid.readyState>=3) tryAuto(); else vid.addEventListener("canplay",function f(){ vid.removeEventListener("canplay",f); tryAuto(); });
   document.addEventListener("visibilitychange",function g(){ if(!document.hidden && vid.paused && vid.currentTime<0.5){ document.removeEventListener("visibilitychange",g); tryAuto(); } });
 }
@@ -227,6 +228,11 @@ function showCalc(){ vid.pause(); document.getElementById("calc").scrollIntoView
 // the calculator is only for people who click the calculator line in email 2 (&calc=1)
 if(calcFirst){ document.getElementById("calc").style.display=""; document.getElementById("calcBtn").style.display=""; }
 if(callFirst||calcFirst) window.addEventListener("load",function(){ document.getElementById(calcFirst?"calc":"actions").scrollIntoView({block:calcFirst?"start":"center"}); if(callFirst) document.getElementById("talk").focus({preventScroll:true}); });
+// a feature button in the email (#more, or &ex=storm for one feature): go to that feature and leave the video stopped
+if(moreFirst) window.addEventListener("load",function(){ var m=document.getElementById("more"), b=/^[a-z]+$/.test(exFirst)?m.querySelector('[data-ex="'+exFirst+'"]'):null;
+  m.scrollIntoView({block:"start"}); if(!b) return;
+  if(exFirst==="ring"){ b.classList.add("pickme"); b.scrollIntoView({block:"center"}); b.focus({preventScroll:true}); b.addEventListener("click",function(){ b.classList.remove("pickme"); },{once:true}); return; }   // ringing needs a tap before the browser allows sound
+  b.click(); setTimeout(function(){ var e=document.querySelector("#simgrid .exm"); if(e) e.scrollIntoView({block:"center"}); },250); });
 // the last ~7s of the video says "Tap the button below this video" with arrows: keep it uncovered, and bring the buttons into view if they're off screen
 var CARD_AT=(VN[k]||[0,14.3])[1], shown=false;
 vid.addEventListener("timeupdate",function(){ var c=vid.currentTime>=CARD_AT; if(coOn) cotag.classList.toggle("show",!c && !coov.classList.contains("show"));
