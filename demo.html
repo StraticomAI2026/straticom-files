@@ -243,7 +243,7 @@ if(callFirst||calcFirst) document.addEventListener("DOMContentLoaded",function()
 // a feature button in the email (#more, or &ex=storm for one feature): go to that feature and leave the video stopped
 if(moreFirst) document.addEventListener("DOMContentLoaded",function(){ var m=document.getElementById("more"), b=/^[a-z]+$/.test(exFirst)?m.querySelector('[data-ex="'+exFirst+'"]'):null;
   m.scrollIntoView({block:"start"}); if(!b) return;
-  if(exFirst==="ring"){ b.classList.add("pickme"); b.scrollIntoView({block:"center"}); b.focus({preventScroll:true}); b.addEventListener("click",function(){ b.classList.remove("pickme"); },{once:true}); return; }   // ringing needs a tap before the browser allows sound
+  if(exFirst==="ring"){ b.classList.add("pickme"); b.scrollIntoView({block:"center"}); b.focus({preventScroll:true}); b.addEventListener("click",function(){ b.classList.remove("pickme"); },{once:true}); if(window.smallVid&&window.ringReady) window.ringReady(b); return; }   // ringing needs a tap before the browser allows sound
   b.click(); setTimeout(function(){ var e=document.querySelector("#simgrid .exm"); if(e&&window.smallVid) b.scrollIntoView({block:"start"}); else if(e) e.scrollIntoView({block:"center"}); },250); });
 // the last ~7s of the video says "Tap the button below this video" with arrows: keep it uncovered, and bring the buttons into view if they're off screen
 var CARD_AT=(VN[k]||[0,14.3])[1], shown=false;
@@ -293,9 +293,12 @@ const lc=(t)=>String(t||"").replace(/^(Today|Tomorrow|Tonight|This|Next)\b/,m=>m
 const exTop=document.querySelector("#more .exs"), exLow=document.createElement("div"), simHome=document.createComment("sim"); exLow.className="exs"; document.getElementById("sim").before(simHome);
 const simBack=()=>{ const w=document.getElementById("sim"); if(!exLow.parentNode) return; exTop.append(...exLow.children); exLow.remove(); simHome.after(w); w.classList.remove("under"); w.querySelectorAll(".past").forEach(x=>x.classList.remove("past")); w.classList.toggle("show",!!document.getElementById("simgrid").children.length); };
 const simUnder=(b)=>{ const w=document.getElementById("sim"), y=b.getBoundingClientRect().top; simBack(); const all=[...exTop.children]; exLow.append(...all.slice(all.indexOf(b)+1)); exTop.after(w); w.after(exLow); w.classList.add("under");
-  [...document.getElementById("simgrid").children].forEach(x=>{ if(x.dataset.live) x.classList.add("past"); else x.remove(); }); return ()=>{ window.scrollBy(0,b.getBoundingClientRect().top-y); b.scrollIntoView({behavior:"smooth",block:"start"}); }; };
-const liveCard=(d)=>{ if(conv){ d.dataset.live="1"; simBack(); } };
-document.getElementById("talk").addEventListener("click",simBack,true);
+  [...document.getElementById("simgrid").children].forEach(x=>{ if(x.dataset.live) x.classList.add("past"); else x.remove(); }); return ()=>{ window.scrollBy(0,b.getBoundingClientRect().top-y); b.scrollIntoView({behavior:"smooth",block:"start"}); const t=Date.now(); setTimeout(()=>{ if(touched<t&&b.classList.contains("open")&&Math.abs(b.getBoundingClientRect().top-26)>30) b.scrollIntoView({block:"start"}); },700); }; };
+let exRing=null, exNow=false, touched=0; addEventListener("touchstart",()=>{ touched=Date.now(); },{passive:true});
+const liveCard=(d)=>{ if(conv&&!exNow){ d.dataset.live="1"; simBack(); } };
+// phones: a tap on any button first stops an unanswered "hear it ring"
+const ringStop=()=>{ if(conv||!exRing) return; exRing=null; if(stopHold) stopHold(); stopHold=null; };
+document.getElementById("talk").addEventListener("click",()=>{ if(window.smallVid){ ringStop(); closeEx(); } simBack(); },true);
 const card=(cls,lab,big,sm,bub,ok)=>{ const g=document.getElementById("simgrid"), d=document.createElement("div"); d.className="simcard "+cls; liveCard(d);
   [["lab",lab],["big",big],["sm",sm],["bub",bub],["ok",ok]].forEach(([c,t])=>{ if(!t) return; const e=document.createElement("div"); e.className=c; e.textContent=String(t).slice(0,400); d.appendChild(e); });
   g.prepend(d); const w=document.getElementById("sim"); w.classList.add("show"); w.scrollIntoView({behavior:"smooth",block:"nearest"}); };
@@ -328,12 +331,12 @@ function startSound(){ const ac=acHold; if(!ac) return {duck(){},stop(){}}; ac.r
 let rang=false;
 clientTools.try_owner_live=async(p)=>{ p=p||{}; if(rang) return "NOT_AVAILABLE. Already tried once on this call. Do not try again."; rang=true;
   const who=bizName(), first=String(p.caller_name||"the caller").split(" ")[0], mine=conv;
-  for(let i=0;i<60&&mode==="speaking";i++) await wait(200); await wait(300);
+  for(let i=0;i<60&&mode==="speaking";i++) await wait(200); await wait(300); if(p.tok&&exRing!==p.tok) return "NOT_AVAILABLE.";
   const g=document.getElementById("simgrid"), c=document.createElement("div"); c.className="simcard ring"; liveCard(c);
   c.innerHTML='<div class="lab"></div><div class="big">Ringing now</div><div class="ringdots"><i></i><i></i><i></i></div><div class="sm"></div><div class="ringbtns"><button type="button" class="pick">Answer</button></div>';
   c.querySelector(".lab").textContent="Urgent call to "+poss(who)+" on-call "+X.pro; const sm=c.querySelector(".sm"), big=c.querySelector(".big"), dots=c.querySelectorAll("i");
   sm.textContent='They would hear: "Urgent: '+(p.problem||X.emerg)+", "+first+'. Press 1 to connect."';
-  c.querySelector(".pick").textContent="Answer as the "+X.pro; g.prepend(c); const w=document.getElementById("sim"); w.classList.add("show"); w.scrollIntoView({behavior:"smooth",block:"nearest"});
+  c.querySelector(".pick").textContent="Answer as the "+X.pro; g.prepend(c); const w=document.getElementById("sim"); w.classList.add("show"); if(!w.classList.contains("under")) w.scrollIntoView({behavior:"smooth",block:"nearest"});
   try{ mine&&mine.setMicMuted&&mine.setMicMuted(true); }catch(_){}
   let s=startSound(), answered=false, gone=false;
   c.querySelector(".pick").onclick=()=>{ answered=true; }; stopHold=()=>{ gone=true; };
@@ -368,8 +371,8 @@ clientTools.demo_book_appointment=(p)=>{ p=p||{}; night.push(["Booked",(p.caller
   if(esp){ const b=document.querySelector("#simgrid .bub"); if(b) b.textContent="Hola"+(p.caller_name?" "+String(p.caller_name).split(" ")[0]:"")+", su cita con "+bizName()+" est\u00E1 confirmada: "+(p.when||"")+". Responda C para confirmar o R para cambiarla."; } return out; };
 [["xr",X.ringt||"Hear it ring the "+X.pro],["xs",X.rush.t],["xa",X.after],["xb",X.books],["xu",X.urgt||"Emergencies ring your phone."]].forEach(([i,t])=>{ document.getElementById(i).textContent=t; });
 function example(kind){ const who=bizName();
-  if(kind==="ring"){ if(conv||stopHold) return; const keep=night.length; document.getElementById("vid").pause(); try{ const AC=window.AudioContext||window.webkitAudioContext; if(!acHold) acHold=new AC(); acHold.resume(); }catch(_){} rang=false; esp=false; stillEn.load();
-    clientTools.try_owner_live({caller_name:"Dana Cruz",caller_phone:"7075550171",address:X.ring[1],problem:X.ring[0]}).finally(()=>{ night.length=Math.min(night.length,keep); }); return; }
+  if(kind==="ring"){ if(conv||stopHold) return; const keep=night.length, tok={}; exRing=tok; document.getElementById("vid").pause(); try{ const AC=window.AudioContext||window.webkitAudioContext; if(!acHold) acHold=new AC(); acHold.resume(); }catch(_){} rang=false; esp=false; stillEn.load();
+    clientTools.try_owner_live({caller_name:"Dana Cruz",caller_phone:"7075550171",address:X.ring[1],problem:X.ring[0],tok}).finally(()=>{ if(exRing===tok) exRing=null; night.length=Math.min(night.length,keep); }); return; }
   if(kind==="book"){ const d=new Date(); do{ d.setDate(d.getDate()+1); }while(d.getDay()%6===0); book0({caller_name:"Sam Ortiz",caller_phone:"7075550187",service:X.book,when:d.toLocaleDateString("en-US",{weekday:"long",month:"short",day:"numeric"})+", 9:00 AM"}); }
   const rows=(tone,lab,big,L,ok)=>{ card("list "+tone,lab,big,null," ",ok); const b=document.querySelector("#simgrid .bub"); b.textContent=""; L.forEach(x=>{ const e=document.createElement("div"); if(typeof x==="string"){ e.className="rh"; e.textContent=x; } else { e.className="ri"; const t=document.createElement("span"); t.textContent=x[0]; e.appendChild(t); if(x[1]){ const m=document.createElement("i"); m.textContent=x[1]; e.appendChild(m); } if(x[2]) e.classList.add(x[2]); } b.appendChild(e); }); };
   if(kind==="spanish") rows("red","Text to "+poss(who)+" on-call "+X.pro,"A Spanish call, in English for you",["They say",["\u201C"+X.es[0]+"\u201D","","q"],"You get",[X.es[1],"Urgent"],["Rosa M\u00E1rquez","(707) 555-0143"],X.esat],"\u2713 Try it: tap Talk to it live and speak Spanish");
@@ -379,9 +382,13 @@ function example(kind){ const who=bizName();
     rows("blue","7:00 AM text to the owner of "+who,L.length+(L.length===1?" call":" calls")+" answered. 0 missed.",[].concat(U.length?["Urgent"]:[],U,K.length?["Booked"]:[],K),real?"\u2713 From the calls you just tried":"\u2713 Every morning"); }
   if(kind==="review") card("txt","Example: text "+X.after.toLowerCase(),"Asks for a Google review",null,"Hi Dana, thanks for choosing "+who+". How did we do? An honest review really helps us:\n[Google review link]\nReply STOP to opt out.","\u2713 Goes to every customer"); }
 const closeEx=()=>{ const g=document.getElementById("simgrid"); g.querySelectorAll(".exm").forEach(x=>x.remove()); document.querySelectorAll("#more [data-ex]").forEach(x=>{ x.classList.remove("open"); const e=x.querySelector("em"); if(e.dataset.t) e.textContent=e.dataset.t; }); if(!g.children.length) document.getElementById("sim").classList.remove("show"); };
-document.querySelectorAll("#more [data-ex]").forEach(b=>b.onclick=()=>{ const k=b.dataset.ex, g=document.getElementById("simgrid"); if(k==="ring"){ if(window.smallVid&&!conv&&!stopHold){ closeEx(); const go=simUnder(b); example(k); document.getElementById("sim").classList.add("show"); go(); } else example(k); return; }
-  const was=b.classList.contains("open"); const y0=b.getBoundingClientRect().top; closeEx(); if(was){ if(window.smallVid){ simBack(); window.scrollBy(0,b.getBoundingClientRect().top-y0); } return; } const go=window.smallVid&&!conv&&!stopHold?simUnder(b):null; const had=new Set(g.children); example(k); const mine=[...g.children].filter(x=>!had.has(x)); mine.forEach(x=>x.classList.add("exm")); if(!mine.length) return;
-  if(go) go(); b.classList.add("open"); const e=b.querySelector("em"); e.dataset.t=e.textContent; e.textContent="Close \u2715";
+const opened=(b)=>{ b.classList.add("open"); const e=b.querySelector("em"); e.dataset.t=e.textContent; e.textContent="Close \u2715"; };
+const exShut=(b)=>{ const y=b.getBoundingClientRect().top; closeEx(); simBack(); document.querySelectorAll("#simgrid .simcard").forEach(x=>{ if(!x.dataset.live) x.remove(); }); document.getElementById("sim").classList.toggle("show",!!document.getElementById("simgrid").children.length); window.scrollBy(0,b.getBoundingClientRect().top-y); };
+window.ringReady=(b)=>{ const go=simUnder(b), c=document.createElement("div"), w=document.getElementById("sim"); c.className="simcard ring"; c.innerHTML='<div class="lab">Hear it ring</div><div class="big">Tap to hear an urgent call come in</div><div class="ringbtns"><button type="button" class="pick">\u25B6  Play the ring</button></div>'; c.querySelector(".pick").onclick=()=>b.click(); document.getElementById("simgrid").prepend(c); w.classList.add("show"); go(); };
+document.querySelectorAll("#more [data-ex]").forEach(b=>b.onclick=()=>{ const k=b.dataset.ex, g=document.getElementById("simgrid"); if(window.smallVid) ringStop();
+  if(k==="ring"){ if(!window.smallVid){ example(k); return; } if(b.classList.contains("open")){ exShut(b); return; } if(conv&&stopHold) return; closeEx(); const go=simUnder(b); if(conv){ exNow=true; card("txt exm","You're on a live call","End the call first, then tap here to hear it ring."); exNow=false; } else example(k); document.getElementById("sim").classList.add("show"); opened(b); go(); return; }
+  const was=b.classList.contains("open"); const y0=b.getBoundingClientRect().top; closeEx(); if(was){ if(window.smallVid){ simBack(); window.scrollBy(0,b.getBoundingClientRect().top-y0); } return; } const go=window.smallVid&&!(conv&&stopHold)?simUnder(b):null; const had=new Set(g.children); exNow=!!go; example(k); exNow=false; const mine=[...g.children].filter(x=>!had.has(x)); mine.forEach(x=>x.classList.add("exm")); if(!mine.length) return;
+  opened(b); if(go) go();
   const c=document.createElement("button"); c.type="button"; c.className="exclose"; c.textContent="Close \u2715"; c.setAttribute("aria-label","Close this example"); c.onclick=()=>{ if(window.smallVid){ closeEx(); simBack(); b.scrollIntoView({block:"center"}); b.focus({preventScroll:true}); return; } closeEx(); document.getElementById("more").scrollIntoView({behavior:"smooth",block:"nearest"}); b.focus({preventScroll:true}); }; mine[mine.length-1].appendChild(c); });
 // photos and video of the damage (acted out: no text is sent, and a file the visitor picks never leaves their device)
 let linkSent=false;
