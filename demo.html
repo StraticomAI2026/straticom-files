@@ -42,6 +42,7 @@ h1 span{color:var(--sky)}
 .card b{display:block;margin-bottom:4px} .card span{color:var(--muted);font-size:14px}
 .coov{position:absolute;inset:0;display:none;cursor:pointer;background:linear-gradient(180deg,rgba(2,6,23,0) 38%,rgba(2,6,23,.85) 72%,#020617 100%)}
 .coov.show{display:block}
+.vload{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:none;align-items:center;gap:10px;padding:12px 18px;border-radius:999px;background:rgba(3,5,20,.85);color:#F0F6FB;font:600 15px Inter,sans-serif;pointer-events:none;z-index:6;white-space:nowrap} .vload.show{display:flex} .vload::before{content:"";width:16px;height:16px;border-radius:50%;border:2px solid #7DD3FC;border-top-color:transparent;animation:vspin .8s linear infinite} @keyframes vspin{to{transform:rotate(360deg)}}
 @keyframes callme{0%{box-shadow:0 0 0 0 rgba(125,211,252,.65)}70%,100%{box-shadow:0 0 0 18px rgba(125,211,252,0)}} .btn.callme,.btn.dialing{animation:callme 1.5s ease-out infinite} @media (prefers-reduced-motion:reduce){.btn.callme,.btn.dialing{animation:none}}
 #more [data-ex].pickme{outline:3px solid #7DD3FC;outline-offset:3px}
 .coov .play{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);width:clamp(54px,11vw,124px);height:clamp(54px,11vw,124px);border-radius:50%;
@@ -99,6 +100,7 @@ footer a{color:inherit}
     <div class="coov" id="coov" role="button" aria-label="Play the video"><div class="play"></div>
       <div class="txt"><div class="colab">Your AI receptionist, answering as</div><div class="coname" id="coname"></div><div class="cocap">Watch the video &nbsp;&middot;&nbsp; then talk to it live</div></div></div>
     <div class="cotag" id="cotag"></div>
+    <div class="vload" id="vload" role="status"></div>
     <button class="sound" id="sound" type="button">&#128266; Tap anywhere for sound</button>
   </div>
 
@@ -196,13 +198,21 @@ if(co){
 document.getElementById("talk").textContent=window.talkLabel;
 
 var vid=document.getElementById("vid"), vwrap=document.getElementById("vwrap");
-if(a.video){ vid.preload=(/[?&](call=1|calc=1|ex=)/.test(location.search)||location.hash==="#more")?"none":"auto"; if(vid.preload==="none") window.addEventListener("load",function(){ setTimeout(function(){ if(vid.preload==="none") vid.preload="metadata"; },1200); }); vid.src="videos/"+k+((VN[k]||[V3[k]?"_v3":""])[0])+".mp4"; } else { vwrap.style.display="none"; }
+if(a.video){ vid.preload=(/[?&](call=1|calc=1|ex=)/.test(location.search)||location.hash==="#more")?"none":"auto"; if(vid.preload==="none") window.addEventListener("load",function(){ setTimeout(function(){ if(!window.smallVid && vid.preload==="none") vid.preload="metadata"; },1200); }); var full="videos/"+k+((VN[k]||[V3[k]?"_v3":""])[0]), small=!!VN[k] && (Math.min(screen.width,screen.height)<=600 || !!(navigator.connection&&navigator.connection.saveData));   // phones get a lighter copy that looks the same on a small screen
+  window.smallVid=small;
+  if(small) vid.addEventListener("error",function f(){ vid.removeEventListener("error",f); if(vid.error&&vid.error.code===4) vid.src=full+".mp4"; });
+  vid.src=full+(small?"_m":"")+".mp4"; } else { vwrap.style.display="none"; }
 var coov=document.getElementById("coov"), cotag=document.getElementById("cotag");
 var callFirst=coOn && qp.get("call")==="1", calcFirst=qp.get("calc")==="1", exFirst=(qp.get("ex")||"").toLowerCase(), moreFirst=!callFirst && !calcFirst && (location.hash==="#more" || !!exFirst);   // links that go straight to the call button or the calculator
 if(coOn){ coov.classList.add("show"); vid.removeAttribute("controls");
   // always start from the very first frame WITH sound: try right away, and if the browser blocks sound, keep the "tap to play" cover up (never play muted part-way)
-  var fromTop=function(){ vid.muted=false; try{ vid.currentTime=0; }catch(e){} return vid.play(); };
-  coov.addEventListener("click",function(){ vid.setAttribute("controls",""); fromTop(); });
+  var fromTop=function(){ vid.muted=false; if(!window.smallVid || vid.currentTime>0) try{ vid.currentTime=0; }catch(e){} return vid.play(); };   // seeking before anything has loaded can hang an iPhone
+  coov.addEventListener("click",function(){ if(!window.smallVid){ vid.setAttribute("controls",""); fromTop(); return; } startPhone(); });
+  // phones: free the sound system first (after a live call or "hear it ring"), then load inside the tap, and reload once if it sticks
+  var tries=0, wd=0, startPhone=function(){ tries=0; go1(); }, go1=function(){ clearTimeout(wd); if(window.quietAudio) window.quietAudio(); if(vid.readyState===0) vid.load(); var c=function(){ vid.setAttribute("controls",""); };
+    vid.addEventListener("playing",c,{once:true}); vid.addEventListener("error",c,{once:true}); fromTop().catch(function(e){ if(e&&e.name==="AbortError") return; c(); coov.classList.add("show"); });
+    var at=-1, look=function(){ if(vid.paused||vid.currentTime>0.3) return; var b=vid.buffered.length?vid.buffered.end(0):0; if(b>at){ at=b; wd=setTimeout(look,6000); return; }   // still downloading: give it time
+      if(tries++<1){ vid.load(); go1(); } else { vid.pause(); coov.classList.add("show"); document.querySelector("#coov .cocap").textContent="That didn't load. Tap to try again."; } }; wd=setTimeout(look,7000); };
   var tryAuto=function(){ if(callFirst || calcFirst || moreFirst || document.hidden || !vid.paused) return; fromTop().then(function(){ vid.setAttribute("controls",""); }).catch(function(){ vid.pause(); try{ vid.currentTime=0; }catch(e){} coov.classList.add("show"); }); };
   if(vid.readyState>=3) tryAuto(); else vid.addEventListener("canplay",function f(){ vid.removeEventListener("canplay",f); tryAuto(); });
   document.addEventListener("visibilitychange",function g(){ if(!document.hidden && vid.paused && vid.currentTime<0.5){ document.removeEventListener("visibilitychange",g); tryAuto(); } });
@@ -239,6 +249,9 @@ if(moreFirst) document.addEventListener("DOMContentLoaded",function(){ var m=doc
 var CARD_AT=(VN[k]||[0,14.3])[1], shown=false;
 vid.addEventListener("timeupdate",function(){ var c=vid.currentTime>=CARD_AT; if(coOn) cotag.classList.toggle("show",!c && !coov.classList.contains("show"));
   if(c){ document.getElementById("sound").classList.remove("show"); if(!shown && !vid.paused && !document.fullscreenElement){ shown=true; document.getElementById("talk").scrollIntoView({behavior:"smooth",block:"nearest"}); } } else shown=false; });
+// never leave a blank box while the video is on its way
+(function(){ var L=document.getElementById("vload"), tm=0, on=function(){ clearTimeout(tm); if(!window.smallVid) return; tm=setTimeout(function(){ if(!vid.paused && vid.readyState<3){ L.textContent="Loading video\u2026"; L.classList.add("show"); } },150); }, off=function(){ clearTimeout(tm); L.classList.remove("show"); };
+  vid.addEventListener("play",on); vid.addEventListener("waiting",on); ["playing","pause","ended","error","timeupdate"].forEach(function(e){ vid.addEventListener(e,function(){ if(e!=="timeupdate"||vid.readyState>=3) off(); }); }); })();
 vid.addEventListener("play",function(){ if(coOn){ coov.classList.remove("show"); cotag.classList.add("show"); } });
 
 var aud=document.getElementById("aud"), sb=document.getElementById("sampleBtn"), player=document.getElementById("player"),
@@ -264,8 +277,11 @@ bar.addEventListener("click",function(e){ if(aud.duration){ var r=bar.getBoundin
 </script>
 <script type="module">
 // load the voice library in the background so the button works even if it's tapped right away; fall back to a second CDN
+window.quietAudio=()=>{ if(acHold&&!conv&&!dialing&&!stopHold){ const x=acHold; acHold=null; try{ x.close(); }catch(_){} } };   // a page can keep only one sound source on an iPhone
 let libQ=null; const getLib=()=>libQ||(libQ=import("./voice-client-1.42.1.js").catch(()=>import("https://esm.sh/@elevenlabs/client@1.42.1")).catch(()=>import("https://cdn.jsdelivr.net/npm/@elevenlabs/client@1.42.1/+esm")).then(m=>m.Conversation)); const soon=()=>{ getLib().catch(()=>{ libQ=null; }).finally(()=>setTimeout(()=>{ stillEn.preload=stillEs.preload="auto"; },800)); };
-if(/[?&]call=1/.test(location.search)) setTimeout(soon,0); else if(document.readyState==="complete") setTimeout(soon,1500); else window.addEventListener("load",()=>setTimeout(soon,1500));
+if(/[?&]call=1/.test(location.search)) setTimeout(soon,0); else if(!window.smallVid){ if(document.readyState==="complete") setTimeout(soon,1500); else window.addEventListener("load",()=>setTimeout(soon,1500)); } else { let went=false; const V=document.getElementById("vid"), go=()=>{ if(!went){ went=true; soon(); } }, all=()=>{ const b=V.buffered; if(b.length&&V.duration&&b.end(b.length-1)>=V.duration-.5) go(); };
+  ["progress","suspend"].forEach(e=>V.addEventListener(e,all)); ["pause","ended","error"].forEach(e=>V.addEventListener(e,go)); document.getElementById("talk").addEventListener("pointerdown",go);   // the video goes first; the voice files wait their turn
+  const later=()=>setTimeout(()=>{ if(V.paused) go(); },moreFirst?1500:8000); if(document.readyState==="complete") later(); else window.addEventListener("load",later); }
 
 // demo tools: the agent "books" and "texts"; the page shows the result on screen (simulated, nothing is sent)
 const ROLE={};
