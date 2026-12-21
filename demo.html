@@ -107,14 +107,14 @@ footer a{color:inherit}
   <div class="actions" id="actions">
     <button class="btn primary wide" id="talk" type="button">Talk to it live</button>
     <button class="btn ghost" id="sampleBtn" type="button" style="display:none">&#9654;&nbsp; Hear a sample call</button>
-    <a class="btn ghost" id="bookBtn" href="#">Book a free 15-min demo</a>
+    <a class="btn ghost" id="bookBtn" href="#">Book a free 15-min call with Chris</a>
     <a class="btn ghost" id="calcBtn" href="#calc" style="display:none">See what missed calls could cost</a>
   </div>
   <p class="live" id="st" role="status">Uses your microphone.</p>
   <section class="cal" id="cal" style="display:none" aria-labelledby="calhd">
     <h2 id="calhd">Pick a time with Chris</h2>
-    <p class="sub">Your free 15-minute demo. Choose a day and time below.</p>
-    <iframe id="calf" title="Book a free 15-minute demo" loading="eager"></iframe>
+    <p class="sub">Your free 15-minute call. Choose a day and time below.</p>
+    <iframe id="calf" title="Book a free 15-minute call with Chris" loading="eager"></iframe>
     <p class="sub"><a id="calopen" href="#" target="_blank" rel="noopener">Open the calendar in its own window</a></p>
   </section>
   <div class="player" id="player">
@@ -139,7 +139,7 @@ footer a{color:inherit}
       <label><span id="cValLab">Average job value</span><span class="in"><i>$</i><input id="cVal" type="number" inputmode="numeric" min="0" max="1000000" step="50" value="500"></span></label>
     </div>
     <div aria-live="polite"><div class="out" id="cOut"></div><div id="cLine"></div><p class="how" id="cHow"></p></div>
-    <a class="btn primary" id="cBook" href="#">Book a free 15-min demo</a>
+    <a class="btn primary" id="cBook" href="#">Book a free 15-min call with Chris</a>
   </section>
 </main>
 <footer>Straticom AI · Sonoma County, California · <a href="https://www.straticom.ai">straticom.ai</a> · (707) 395-6520</footer>
@@ -430,7 +430,7 @@ btn.addEventListener("click", async ()=>{
       onConnect:()=>{ringOff(); btn.textContent="End the call"; st.textContent="You're live. Talk to it like a customer calling."; stillEn.preload=stillEs.preload="auto";},
       onMessage:(m)=>{ const who=m&&(m.source||m.role), tx=(m&&m.message)||""; if(who==="user"){ if(/[a-z]/i.test(tx)) lastAsk=tx; hearDigits(tx,false); } else if((hearLang(tx),hearDigits(tx,true),calShown)&&/goodbye/i.test(tx)) byeSaid=true; },
       onModeChange:(m)=>{ mode=m&&m.mode||mode; if(byeSaid&&m&&m.mode==="listening"&&conv){ byeSaid=false; const c=conv; setTimeout(()=>{ if(conv===c) c.endSession(); },1200); } },
-      onDisconnect:()=>{conv=null; window.roleCall=false; mode="listening"; if(stopHold) stopHold(); byeSaid=false; calShown=false; btn.textContent=window.talkLabel; st.textContent="Call ended. Want one for your business? Book the free 15-minute demo.";},
+      onDisconnect:()=>{conv=null; window.roleCall=false; mode="listening"; if(stopHold) stopHold(); byeSaid=false; calShown=false; btn.textContent=window.talkLabel; st.textContent="Call ended. Want one for your business? Book a free 15-minute call with Chris.";},
       onError:(m)=>{ console.error("call error",m); st.textContent="The call dropped. Tap the button to try again."; }};
     // the agent greets with {{business_name}}; the company name from the email link fills it in
     const pass=await passP, who=(pass&&Date.now()-passAt<120000)?{conversationToken:pass}:{agentId:a.id};
