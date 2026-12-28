@@ -202,7 +202,7 @@ if(co){
 document.getElementById("talk").textContent=window.talkLabel;
 
 var vid=document.getElementById("vid"), vwrap=document.getElementById("vwrap");
-if(a.video){ vid.preload=(/[?&](call=1|calc=1|ex=)/.test(location.search)||location.hash==="#more")?"none":"auto"; if(vid.preload==="none") window.addEventListener("load",function(){ setTimeout(function(){ if(!window.smallVid && vid.preload==="none") vid.preload="metadata"; },1200); }); var full="videos/"+k+((VN[k]||[V3[k]?"_v3":""])[0]), small=!!VN[k] && (Math.min(screen.width,screen.height)<=600 || !!(navigator.connection&&navigator.connection.saveData));   // phones get a lighter copy that looks the same on a small screen
+if(a.video){ vid.preload=(/[?&](call=1|calc=1|ex=)/.test(location.search)||location.hash==="#more")?"none":"auto"; if(vid.preload==="none") window.addEventListener("load",function(){ setTimeout(function(){ if(!window.smallVid && vid.preload==="none") vid.preload="metadata"; },1200); }); var full=({icecream:1,shop:1,lessons:1,restaurant:1,cafe:1}[k]?"":"videos/")+k+((VN[k]||[V3[k]?"_v3":""])[0]), small=!!VN[k] && (Math.min(screen.width,screen.height)<=600 || !!(navigator.connection&&navigator.connection.saveData));   // phones get a lighter copy that looks the same on a small screen
   window.smallVid=small;
   if(small) vid.addEventListener("error",function f(){ vid.removeEventListener("error",f); if(vid.error&&vid.error.code===4) vid.src=full+".mp4"; });
   vid.src=full+(small?"_m":"")+".mp4"; } else { vwrap.style.display="none"; }
